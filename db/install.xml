@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/senuaguard/db" VERSION="2026111401" COMMENT="Senua Guard: the review log, the refusal counts, the spent token nonces and the running counts"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="local_senuaguard_log" COMMENT="Every post that got past the form lock, written before its verdict (the layout of the shared dashboard's contract)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="created_gmt" TYPE="char" LENGTH="19" NOTNULL="true" SEQUENCE="false" COMMENT="UTC, YYYY-MM-DD HH:MM:SS"/>
+        <FIELD NAME="surface" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="target" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="postfields" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON, password and card values never kept"/>
+        <FIELD NAME="visitor" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="user_agent" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="the signed-in poster, 0 when anonymous"/>
+        <FIELD NAME="token_age_ms" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="gatemode" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="verdict" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="pending" SEQUENCE="false"/>
+        <FIELD NAME="confidence" TYPE="number" LENGTH="6" DECIMALS="5" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="reasons" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="mark" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="none" SEQUENCE="false"/>
+        <FIELD NAME="marked_by" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="marked_gmt" TYPE="char" LENGTH="19" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="declared_gmt" TYPE="char" LENGTH="19" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="keyed" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON, what was sent for a keyed verdict (labels only, never the secret or the key), for the administrator's mark; null for version 1"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="created_gmt" UNIQUE="false" FIELDS="created_gmt"/>
+        <INDEX NAME="verdict" UNIQUE="false" FIELDS="verdict"/>
+        <INDEX NAME="mark" UNIQUE="false" FIELDS="mark"/>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_senuaguard_refusals" COMMENT="Posts refused before they landed, counted by the hour, the reason and the surface; nothing else kept">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="hour_gmt" TYPE="char" LENGTH="19" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="reason" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="surface" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="n" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="hourreasonsurface" UNIQUE="true" FIELDS="hour_gmt, reason, surface"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_senuaguard_nonce" COMMENT="Token nonces spent, so a token is used once">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="nonce" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="expires" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="nonce" UNIQUE="true" FIELDS="nonce"/>
+        <INDEX NAME="expires" UNIQUE="false" FIELDS="expires"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_senuaguard_count" COMMENT="The running counts: refused, and refused by reason">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="n" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="name" UNIQUE="true" FIELDS="name"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

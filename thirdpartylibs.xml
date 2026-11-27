@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>classes/local/guard</location>
+    <name>Senua Guard PHP core (senua-cyber-php src and src/Guard)</name>
+    <description>The verdict API request and its reading, and the form lock's token, posted fields and report periods, shared by every Senua Guard PHP client; bundled under this plugin's namespace, its commit in classes/local/guard/VERSION.</description>
+    <version>abdb354</version>
+    <license>GPL</license>
+    <licenseversion>2.0+</licenseversion>
+    <copyrights>
+      <copyright>2026 Senua AI Pty Ltd</copyright>
+    </copyrights>
+  </library>
+</libraries>
