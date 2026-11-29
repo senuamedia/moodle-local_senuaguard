@@ -69,6 +69,7 @@ final class hold_test extends \advanced_testcase {
      * @param string $mode The mode.
      * @param int $status The answer's status.
      * @param string $line The answer's verdict line.
+     * @param string $uri The post's address (the forum's by default).
      * @return array{0: string, 1: int, 2: TransportInterface} The outcome, the row, the transport.
      */
     private function act(string $mode, int $status, string $line, string $uri = '/mod/forum/post.php'): array {

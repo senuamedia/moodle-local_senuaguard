@@ -428,6 +428,7 @@ final class gate {
      * mode: the forum post is kept from the forum's participants as it is created, hold); else let it go on.
      *
      * @param string $outcome The core's Guard::REFUSE, Guard::HOLD or Guard::PASS.
+     * @param int $id The post's row in the review log (0: no row was written).
      */
     private static function act(string $outcome, int $id = 0): void {
         if ($outcome === Guard::REFUSE) {
