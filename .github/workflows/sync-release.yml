@@ -1,0 +1,50 @@
+# Keeps this public repository at the newest released Senua Guard for Moodle: hourly and on demand, the release index
+# is read (signed in to AWS through GitHub's OIDC provider as a role that may read the releases and nothing else); when a
+# newer Moodle release exists, its zip is checked against the index's SHA-256, its plugin folder becomes this
+# repository's contents (LICENSE and this workflow kept), and the change is committed, tagged v<version> and pushed.
+name: sync-release
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: write
+concurrency: sync-release
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign in to AWS (the releases, read only)
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          read -r AK SK ST < <(aws sts assume-role-with-web-identity --role-arn arn:aws:iam::660915073292:role/ci-guard-moodle-public --role-session-name "gh-${GITHUB_RUN_ID}" --web-identity-token "$TOKEN" --duration-seconds 900 --query "Credentials.[AccessKeyId,SecretAccessKey,SessionToken]" --output text)
+          echo "::add-mask::$SK"; echo "::add-mask::$ST"
+          { echo "AWS_ACCESS_KEY_ID=$AK"; echo "AWS_SECRET_ACCESS_KEY=$SK"; echo "AWS_SESSION_TOKEN=$ST"; echo "AWS_DEFAULT_REGION=ap-southeast-2"; } >> "$GITHUB_ENV"
+      - name: The newest Moodle release, mirrored when it is newer
+        run: |
+          set -euo pipefail
+          B=s3://senuaguard-releases-660915073292
+          aws s3 cp --only-show-errors "$B/index.json" "$RUNNER_TEMP/index.json"
+          read -r V Z S < <(jq -r '[.releases[] | select(.client == "moodle")] | max_by(.time) | [.version, (.files[] | select(.name | endswith(".zip")) | .name, .sha256)] | join(" ")' "$RUNNER_TEMP/index.json")
+          HAVE=$(grep -o "plugin->release = '[^']*'" version.php | cut -d"'" -f2)
+          echo "released $V; this repository $HAVE"
+          if [ "$V" = "$HAVE" ]; then echo "already at $V"; exit 0; fi
+          if [ "$(printf '%s\n%s\n' "$HAVE" "$V" | sort -V | tail -1)" != "$V" ]; then echo "the release $V is older than $HAVE: nothing done"; exit 0; fi
+          aws s3 cp --only-show-errors "$B/moodle/$V/$Z" "$RUNNER_TEMP/$Z"
+          echo "$S  $RUNNER_TEMP/$Z" | sha256sum -c --quiet
+          rm -rf "$RUNNER_TEMP/x" && mkdir "$RUNNER_TEMP/x" && unzip -q "$RUNNER_TEMP/$Z" -d "$RUNNER_TEMP/x"
+          [ -f "$RUNNER_TEMP/x/senuaguard/version.php" ] || { echo "the zip holds no senuaguard/version.php"; exit 1; }
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name LICENSE -exec rm -rf {} +
+          cp -R "$RUNNER_TEMP/x/senuaguard/." .
+          grep -q "plugin->release = '$V'" version.php
+          git config user.name "Senua AI"
+          git config user.email "senuaguard@senuaai.com"
+          git add -A
+          git commit -q -m "Senua Guard for Moodle $V"
+          git tag "v$V"
+          git push -q origin HEAD:main "v$V"
+          echo "mirrored Senua Guard for Moodle $V ($Z, sha256 $S)"
