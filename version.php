@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_senuaguard';
-$plugin->version = 2026113006;
+$plugin->version = 2026120200;
 $plugin->requires = 2025041400; // Moodle 5.0.
 $plugin->supported = [500, 501];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '0.3.8';
+$plugin->release = '0.3.11';
