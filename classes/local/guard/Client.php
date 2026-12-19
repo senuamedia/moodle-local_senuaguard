@@ -9,25 +9,58 @@ declare(strict_types=1);
 
 namespace local_senuaguard\local\guard;
 
-/** Builds the request the contract describes for a visitor request, sends it, and reads the answer. */
+/**
+ * The verdict client.
+ *
+ * Builds the request the contract describes for a visitor request, sends it,
+ * and reads the answer.
+ */
 final class Client
 {
-    /** @var Config */
+    /**
+     * The client's configuration.
+     *
+     * @var Config
+     */
     private $config;
 
-    /** @var TransportInterface */
+    /**
+     * What sends a request and reads its answer's head.
+     *
+     * @var TransportInterface
+     */
     private $transport;
+
+    /**
+     * Constructs a Client.
+     *
+     * @param Config $config
+     *   The client's configuration.
+     * @param TransportInterface|null $transport
+     *   What sends a request, or null for the default transport.
+     */
 
     public function __construct(Config $config, ?TransportInterface $transport = null)
     {
         $this->config = $config;
-        $this->transport = $transport ?? new StreamTransport();
+        $this->transport = $transport ?? throw new \LogicException('The plugin gives the transport: Moodle\'s curl class.');
     }
 
     /**
-     * The request's bytes (CONTRACT.md "The request"): the visitor's method and target under the route, Host naming
-     * the instance, the visitor's fields the contract forwards, the client's five fields, the post's message when the
-     * platform gave one (X-Senua-Text), the body and its length.
+     * The request's bytes (CONTRACT.md "The request").
+     *
+     * The visitor's method and target under the route, Host naming the
+     * instance, the visitor's fields the contract forwards, the client's five
+     * fields, the post's message when the platform gave one (X-Senua-Text), the
+     * body and its length.
+     *
+     * @param VisitorRequest $r
+     *   The visitor's request.
+     * @param string $mode
+     *   The mode sent.
+     *
+     * @return string
+     *   The request.
      */
     public function buildRequest(VisitorRequest $r, string $mode): string
     {
@@ -35,14 +68,24 @@ final class Client
     }
 
     /**
-     * Version 1's declare request for an admin's mark (CONTRACT.md "The declare route"): the verdict request built from
-     * the kept request (Contract::kept, as the platform kept it with its row), with the route /__senua/declare/ and
-     * X-Senua-Declare: normal (the admin's Allow) or spam in place of X-Senua-Mode; byte for byte the JavaScript core's
+     * Version 1's declare request for an admin's mark (CONTRACT.md).
+     *
+     * See "The declare route": the verdict request built from the kept request
+     * (Contract::kept, as the platform kept it with its row), with the route
+     * /__senua/declare/ and X-Senua-Declare: normal (the admin's Allow) or spam
+     * in place of X-Senua-Mode; byte for byte the JavaScript core's
      * buildApiDeclareRequest.
      *
      * @param array<mixed> $kept
+     *   The request kept with the row.
+     * @param string $mark
+     *   The mark: normal or spam.
      *
-     * @throws \InvalidArgumentException for a mark that is neither, or a record Contract::keptOk refuses
+     * @return string
+     *   The declare request.
+     *
+     * @throws \InvalidArgumentException
+     *   For a mark that is neither, or a record Contract::keptOk refuses.
      */
     public function buildApiDeclare(array $kept, string $mark): string
     {
@@ -53,14 +96,23 @@ final class Client
     }
 
     /**
-     * Send the admin's mark on a request judged with version 1 by version 1's declare route, from the request kept for
-     * it (Answer::$kept, read back from the platform's database: checked here): Keyed::DECLARED, the reason the instance
-     * refused it, or the unjudged reason there was no answer, read as the keyed declare's answer. A declare never
-     * changes the visitor's request.
+     * Sends the admin's mark on a request judged with version 1.
+     *
+     * By version 1's declare route, from the request kept for it
+     * (Answer::$kept, read back from the platform's database: checked here). A
+     * declare never changes the visitor's request.
      *
      * @param array<mixed> $kept
+     *   The request kept with the row.
+     * @param string $mark
+     *   The mark: normal or spam.
      *
-     * @throws \InvalidArgumentException for a mark that is neither, or a record that cannot be sent again
+     * @return string
+     *   Keyed::DECLARED, the reason the instance refused it, or the unjudged
+     *   reason there was no answer, read as the keyed declare's answer.
+     *
+     * @throws \InvalidArgumentException
+     *   For a mark that is neither, or a record that cannot be sent again.
      */
     public function declareApi(array $kept, string $mark): string
     {
@@ -70,7 +122,22 @@ final class Client
         return is_string($result) ? $result : Keyed::readDeclared($result->status, $result->declared);
     }
 
-    /** A version 1 route request: $prefix, the site and the visitor's target, its fields, then $extra (one line). */
+    /**
+     * A version 1 route request.
+     *
+     * The prefix, the site and the visitor's target, its fields, then the
+     * extra line.
+     *
+     * @param VisitorRequest $r
+     *   The visitor's request.
+     * @param string $prefix
+     *   The route's prefix.
+     * @param string $extra
+     *   One more field line.
+     *
+     * @return string
+     *   The request.
+     */
     private function buildRoute(VisitorRequest $r, string $prefix, string $extra): string
     {
         $c = $this->config;
@@ -104,13 +171,31 @@ final class Client
         return $out . "\r\n" . $r->body;
     }
 
-    /** A field's name or value never carries a line break or a NUL into the request. */
+    /**
+     * Whether a field's name or value carries no line break and no NUL.
+     *
+     * @param string $s
+     *   The name or value.
+     *
+     * @return bool
+     *   TRUE when it may go into the request.
+     */
     private static function safe(string $s): bool
     {
         return strpbrk($s, "\r\n\0") === false;
     }
 
-    /** Ask the instance: the answer's reading, or the unjudged reason it could not be had. */
+    /**
+     * Asks the instance.
+     *
+     * @param VisitorRequest $r
+     *   The visitor's request.
+     * @param string $mode
+     *   The mode sent.
+     *
+     * @return Answer
+     *   The answer's reading, or the unjudged reason it could not be had.
+     */
     public function ask(VisitorRequest $r, string $mode): Answer
     {
         $deadline = microtime(true) + $this->config->timeoutMs / 1000;
@@ -122,11 +207,20 @@ final class Client
     }
 
     /**
-     * Version 2's request (CONTRACT.md "Verdict API v2"): POST to the route with the site's label alone, the instance's
-     * Host, the key, the visitor's label, the secret's id, the visitor's Host in clear, the client, the mode, the keyed
-     * type and length, then the keyed request. Nothing else is sent.
+     * Version 2's request (CONTRACT.md "Verdict API v2").
      *
-     * @param array{secret_id: string, visitor: string, host: string, body: string} $sent Keyed::sent of the request
+     * POST to the route with the site's label alone, the instance's Host, the
+     * key, the visitor's label, the secret's id, the visitor's Host in clear,
+     * the client, the mode, the keyed type and length, then the keyed request.
+     * Nothing else is sent.
+     *
+     * @param array{secret_id: string, visitor: string, host: string, body: string} $sent
+     *   Keyed::sent of the request.
+     * @param string $mode
+     *   The mode sent.
+     *
+     * @return string
+     *   The request.
      */
     public function buildKeyedRequest(array $sent, string $mode): string
     {
@@ -134,10 +228,18 @@ final class Client
     }
 
     /**
-     * The admin's mark on a judged request: the same fields as its verdict but the mode, X-Senua-Declare in its place,
-     * and the keyed request that was sent for it.
+     * The admin's mark on a judged request.
+     *
+     * The same fields as its verdict but the mode, X-Senua-Declare in its
+     * place, and the keyed request that was sent for it.
      *
      * @param array{secret_id: string, visitor: string, host: string, body: string} $sent
+     *   What was sent for the verdict.
+     * @param string $mark
+     *   The mark: normal or spam.
+     *
+     * @return string
+     *   The declare request.
      */
     public function buildDeclare(array $sent, string $mark): string
     {
@@ -145,7 +247,17 @@ final class Client
     }
 
     /**
+     * A version 2 request's head and body.
+     *
+     * @param string $prefix
+     *   The route's prefix.
      * @param array{secret_id: string, visitor: string, host: string, body: string} $sent
+     *   What is sent.
+     * @param string $extra
+     *   The mode's or the mark's field line.
+     *
+     * @return string
+     *   The request.
      */
     private function keyedHead(string $prefix, array $sent, string $extra): string
     {
@@ -166,10 +278,16 @@ final class Client
     }
 
     /**
-     * Ask the instance with version 2: the answer's reading, its positions (informational) and what was sent, or the
-     * unjudged reason it could not be had.
+     * Asks the instance with version 2.
      *
      * @param array{secret_id: string, visitor: string, host: string, body: string} $sent
+     *   What is sent (Keyed::sent of the request).
+     * @param string $mode
+     *   The mode sent.
+     *
+     * @return Answer
+     *   The answer's reading, its positions (informational) and what was sent,
+     *   or the unjudged reason it could not be had.
      */
     public function askKeyed(array $sent, string $mode): Answer
     {
@@ -179,18 +297,31 @@ final class Client
         if (!is_string($result)) {
             $answer->positions = $result->positions;
         }
-        $answer->sent = $sent;
+        // Kept for the admin's mark only when it is safe to store as it is
+        // (a Host or a body otherwise sanitized would not be what was judged).
+        $answer->sent = Sanitize::clean($sent['host']) && Sanitize::clean($sent['body']) ? $sent : null;
         return $answer;
     }
 
     /**
-     * Send the admin's mark ("normal" for an ok, or "spam") on a request judged with version 2, from what was sent for
-     * its verdict (Answer::$sent, as the platform kept it): Keyed::DECLARED, the reason the instance refused it, or
-     * the unjudged reason there was no answer. A declare never changes the visitor's request.
+     * Sends the admin's mark on a request judged with version 2.
      *
-     * @param array<mixed> $sent what was sent, as the platform kept it (read back from its database: checked here)
+     * The mark is "normal" for an ok, or "spam"; it is sent from what was sent
+     * for its verdict (Answer::$sent, as the platform kept it). A declare never
+     * changes the visitor's request.
      *
-     * @throws \InvalidArgumentException for a mark that is neither, or a record that cannot be sent again
+     * @param array<mixed> $sent
+     *   What was sent, as the platform kept it (read back from its database:
+     *   checked here).
+     * @param string $mark
+     *   The mark: normal or spam.
+     *
+     * @return string
+     *   Keyed::DECLARED, the reason the instance refused it, or the unjudged
+     *   reason there was no answer.
+     *
+     * @throws \InvalidArgumentException
+     *   For a mark that is neither, or a record that cannot be sent again.
      */
     public function declare(array $sent, string $mark): string
     {

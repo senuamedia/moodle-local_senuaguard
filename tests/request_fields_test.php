@@ -44,7 +44,7 @@ final class request_fields_test extends \basic_testcase {
         ], "name=Jane&_senua_guard_token=" . $token, "203.0.113.9");
         $r->replacePasswords([]);
         $config = new Config("http://127.0.0.1:19921", "test-key", "conform", "test/0.1.0", "enforce");
-        $bytes = (new Client($config))->buildRequest($r, "enforce");
+        $bytes = (new Client($config, new \local_senuaguard\http_transport()))->buildRequest($r, "enforce");
         $this->assertStringContainsString('_senua_guard_token=replaced', $bytes);
         $this->assertStringNotContainsString('1794727391', $bytes);
         $this->assertStringNotContainsString('X-Forwarded-For', $bytes);

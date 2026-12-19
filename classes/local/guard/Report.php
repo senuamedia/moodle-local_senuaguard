@@ -10,8 +10,10 @@ declare(strict_types=1);
 namespace local_senuaguard\local\guard;
 
 /**
- * The shared dashboard's contract (senua-cyber-js dashboard/README.md): the list's filters and the report's range and
- * periods, read the same way in every client. The platform turns them into its own queries.
+ * The shared dashboard's contract (senua-cyber-js dashboard/README.md).
+ *
+ * The list's filters and the report's range and periods, read the same way in
+ * every client. The platform turns them into its own queries.
  */
 final class Report
 {
@@ -19,19 +21,43 @@ final class Report
     public const MARKS = ['none', 'allowed', 'spam'];
     public const UNITS = ['day', 'week', 'month'];
 
-    /** A row's text value: a string as it is, a number as its digits, anything else empty. */
+    /**
+     * A row's text value: a string as it is, a number as its digits, else ''.
+     *
+     * @param mixed $v
+     *   The value.
+     *
+     * @return string
+     *   Its text.
+     */
     private static function str(mixed $v): string
     {
         return \is_string($v) ? $v : (\is_int($v) || \is_float($v) ? (string) $v : '');
     }
 
-    /** A row's whole number: an integer, or a numeric string's value, else 0. */
+    /**
+     * A row's whole number: an integer, or a numeric string's value, else 0.
+     *
+     * @param mixed $v
+     *   The value.
+     *
+     * @return int
+     *   Its number.
+     */
     private static function int(mixed $v): int
     {
         return \is_int($v) ? $v : (\is_string($v) && is_numeric($v) ? (int) $v : 0);
     }
 
-    /** Whether a value is a UTC time in the log's form, "YYYY-MM-DD HH:MM:SS". */
+    /**
+     * Whether a value is a UTC time in the log's form, "YYYY-MM-DD HH:MM:SS".
+     *
+     * @param mixed $t
+     *   The value.
+     *
+     * @return bool
+     *   TRUE for a time in that form.
+     */
     public static function isTime(mixed $t): bool
     {
         return \is_string($t) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $t) === 1;
@@ -41,8 +67,12 @@ final class Report
      * The list's filters: each absent or out of its list filters nothing.
      *
      * @param array<string, mixed> $p
+     *   The request's parameters.
+     *
      * @return array{verdict: ?string, mark: ?string, from: ?string, to: ?string, visitor: ?string, visitor_prefix: bool,
-     *   target: ?string, conf_min: ?float, conf_max: ?float, page: int, per: int}
+     *   target: ?string, conf_min: ?float, conf_max: ?float, page: int,
+     *   per: int}
+     *   The filters.
      */
     public static function filters(array $p): array
     {
@@ -70,11 +100,18 @@ final class Report
     }
 
     /**
-     * The report's range: the unit, UTC from and to (the last 30 days by default), the viewer's offset in minutes
-     * (-900 to 900) and the lists' length (1 to 100).
+     * The report's range.
+     *
+     * The unit, UTC from and to (the last 30 days by default), the viewer's
+     * offset in minutes (-900 to 900) and the lists' length (1 to 100).
      *
      * @param array<string, mixed> $p
+     *   The request's parameters.
+     * @param int $now
+     *   The time now, Unix seconds.
+     *
      * @return array{unit: string, from: string, to: string, offset: int, top: int}
+     *   The range.
      */
     public static function range(array $p, int $now): array
     {
@@ -89,7 +126,19 @@ final class Report
         ];
     }
 
-    /** The first day of the period a UTC time falls in, at the viewer's clock ($offset minutes ahead of UTC). */
+    /**
+     * The first day of the period a UTC time falls in, at the viewer's clock.
+     *
+     * @param string $gmt
+     *   The UTC time.
+     * @param string $unit
+     *   The period: day, week or month.
+     * @param int $offset
+     *   The viewer's clock, in minutes ahead of UTC.
+     *
+     * @return string
+     *   The period's first day, "YYYY-MM-DD".
+     */
     public static function period(string $gmt, string $unit, int $offset): string
     {
         $t = (int) strtotime($gmt . ' UTC') + $offset * 60;
@@ -102,14 +151,25 @@ final class Report
     }
 
     /**
-     * The periods, surfaces, reasons and marks of a range from the log's rows (created_gmt, verdict, mark, surface) and
-     * the refusal counts (hour_gmt, reason, surface, n): the report's body but its two top lists, which each platform
-     * reads with its own query.
+     * The periods, surfaces, reasons and marks of a range.
+     *
+     * From the log's rows (created_gmt, verdict, mark, surface) and the refusal
+     * counts (hour_gmt, reason, surface, n): the report's body but its two top
+     * lists, which each platform reads with its own query.
      *
      * @param iterable<array<string, mixed>> $rows
+     *   The log's rows in the range.
      * @param iterable<array<string, mixed>> $refusals
+     *   The refusal counts in the range.
+     * @param string $unit
+     *   The period: day, week or month.
+     * @param int $offset
+     *   The viewer's clock, in minutes ahead of UTC.
+     *
      * @return array{periods: list<array<string, int|string>>, surfaces: list<array<string, int|string>>,
-     *   reasons: list<array{name: string, n: int}>, marks: list<array{name: string, n: int}>}
+     *   reasons: list<array{name: string, n: int}>,
+     *   marks: list<array{name: string, n: int}>}
+     *   The report's body.
      */
     public static function body(iterable $rows, iterable $refusals, string $unit, int $offset): array
     {
@@ -123,7 +183,15 @@ final class Report
             $v = self::str($r['verdict'] ?? '');
             $m = self::str($r['mark'] ?? '');
             $s = self::str($r['surface'] ?? '');
-            $periods[$k] ??= ['start' => $k, 'allow' => 0, 'block' => 0, 'pass' => 0, 'pending' => 0, 'hold' => 0, 'refused' => 0];
+            $periods[$k] ??= [
+                'start' => $k,
+                'allow' => 0,
+                'block' => 0,
+                'pass' => 0,
+                'pending' => 0,
+                'hold' => 0,
+                'refused' => 0
+            ];
             $periods[$k][$v] = (int) ($periods[$k][$v] ?? 0) + 1;
             $marks[$m] = ($marks[$m] ?? 0) + 1;
             $surfaces[$s] ??= ['name' => $s, 'landed' => 0, 'refused' => 0];
@@ -135,7 +203,15 @@ final class Report
             $n = self::int($r['n'] ?? 0);
             $w = self::str($r['reason'] ?? '');
             $s = self::str($r['surface'] ?? '');
-            $periods[$k] ??= ['start' => $k, 'allow' => 0, 'block' => 0, 'pass' => 0, 'pending' => 0, 'hold' => 0, 'refused' => 0];
+            $periods[$k] ??= [
+                'start' => $k,
+                'allow' => 0,
+                'block' => 0,
+                'pass' => 0,
+                'pending' => 0,
+                'hold' => 0,
+                'refused' => 0
+            ];
             $periods[$k]['refused'] = (int) $periods[$k]['refused'] + $n;
             $reasons[$w] = ($reasons[$w] ?? 0) + $n;
             $surfaces[$s] ??= ['name' => $s, 'landed' => 0, 'refused' => 0];

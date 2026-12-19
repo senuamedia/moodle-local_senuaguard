@@ -229,8 +229,8 @@ final class approve_test extends \advanced_testcase {
         $t = self::recorder([self::declared(200, 'normal 1')]);
         $this->assertSame(Keyed::DECLARED, verdict::declare_mark($id, 'allowed', new Client($config, $t)));
         $this->assertSame(Keyed::DECLARED, verdict::declare_mark($id, 'spam', new Client($config, $t)));
-        $this->assertSame((new Client($config))->buildApiDeclare($kept, 'normal'), $t->sent[0]);
-        $this->assertSame((new Client($config))->buildApiDeclare($kept, 'spam'), $t->sent[1]);
+        $this->assertSame((new Client($config, $t))->buildApiDeclare($kept, 'normal'), $t->sent[0]);
+        $this->assertSame((new Client($config, $t))->buildApiDeclare($kept, 'spam'), $t->sent[1]);
         $this->assertNotNull(log::get($id)['declared_gmt']);
 
         [, $id2] = $this->act('/login/signup.php', 'enforce', 403, 'BLOCK attack id=9');

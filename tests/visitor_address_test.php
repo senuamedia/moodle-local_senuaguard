@@ -47,7 +47,9 @@ final class visitor_address_test extends \basic_testcase {
      * @return Client
      */
     private function client(): Client {
-        return new Client(new Config("http://127.0.0.1:19921", "test-key", "conform", "test/0.1.0", "enforce"));
+        // The plugin's own transport, as verdict::client() gives it (the core's copy has no default); nothing is sent here.
+        $config = new Config("http://127.0.0.1:19921", "test-key", "conform", "test/0.1.0", "enforce");
+        return new Client($config, new http_transport());
     }
 
     /**

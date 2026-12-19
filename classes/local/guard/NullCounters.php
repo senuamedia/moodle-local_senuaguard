@@ -9,9 +9,14 @@ declare(strict_types=1);
 
 namespace local_senuaguard\local\guard;
 
-/** Counts nothing (for platforms that keep no counts, and for tests). */
+/**
+ * Counts nothing (for platforms that keep no counts, and for tests).
+ */
 final class NullCounters implements CountersInterface
 {
+    /**
+     * {@inheritdoc}
+     */
     public function increment(string $name): void
     {
     }

@@ -254,7 +254,7 @@ final class verdict {
         // BLOCK on it holds it; every other post (a sign-up, a log-in, a message) is refused on a BLOCK.
         $request->holdable = gate::surface() === 'forum';
         $request->replacePasswords(self::PASSWORD_FIELDS);
-        $guard = $guard ?? new Guard($config, new counters(), null, [self::class, 'defer']);
+        $guard = $guard ?? new Guard($config, new counters(), self::client($config), [self::class, 'defer']);
         return $guard->act($request, static function (Answer $a) use ($id): void {
             // A key Senua Guard refuses is remembered for the settings page; a verdict clears it.
             key_status::status()->read($a->reading);
@@ -271,8 +271,19 @@ final class verdict {
         });
     }
 
-    /** @var \local_senuaguard\local\guard\TransportInterface|null How a declare is sent when no client is given (tests). */
+    /** @var \local_senuaguard\local\guard\TransportInterface|null How Senua Guard is asked with no flow or client given. */
     public static $transport = null;
+
+    /**
+     * The core's client over $config: every request through Moodle's own curl class (http_transport), or the test
+     * transport when one is set.
+     *
+     * @param Config $config The configuration.
+     * @return Client
+     */
+    public static function client(Config $config): Client {
+        return new Client($config, self::$transport ?? new http_transport());
+    }
 
     /**
      * Allow on row $id: its held forum post released, when Guard's hold is still on it (a reply's private reply to its
@@ -337,7 +348,7 @@ final class verdict {
             if ($kept === null) {
                 return 'not-kept';
             }
-            $result = ($client ?? new Client($config, self::$transport))->declareApi($kept, $to[$mark]);
+            $result = ($client ?? self::client($config))->declareApi($kept, $to[$mark]);
         } else {
             if (!Keyed::secretOk($config->secret)) {
                 return 'not-keyed';
@@ -349,7 +360,7 @@ final class verdict {
             if (Keyed::secretId($config->secret) !== $sent['secret_id']) {
                 return 'secret-changed';
             }
-            $result = ($client ?? new Client($config, self::$transport))->declare($sent, $to[$mark]);
+            $result = ($client ?? self::client($config))->declare($sent, $to[$mark]);
         }
         if ($result === Keyed::DECLARED) {
             log::declared($id);

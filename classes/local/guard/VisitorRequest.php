@@ -10,50 +10,107 @@ declare(strict_types=1);
 namespace local_senuaguard\local\guard;
 
 /**
- * The visitor's request as the platform gives it: method, request target as received, fields in the platform's order,
- * body, and the visitor's address from the platform's own client-address mechanism.
+ * The visitor's request as the platform gives it.
+ *
+ * Its method, request target as received, fields in the platform's order,
+ * body, and the visitor's address from the platform's own client-address
+ * mechanism.
  */
 final class VisitorRequest
 {
-    /** @var string */
+    /**
+     * The request's method.
+     *
+     * @var string
+     */
     public $method;
 
-    /** @var string */
+    /**
+     * The request target, as received.
+     *
+     * @var string
+     */
     public $target;
 
-    /** @var list<array{0: string, 1: string}> name and value, in order */
+    /**
+     * The fields: name and value, in order.
+     *
+     * @var list<array{0: string, 1: string}>
+     */
     public $fields;
 
-    /** @var string */
+    /**
+     * The body.
+     *
+     * @var string
+     */
     public $body;
 
-    /** @var string */
+    /**
+     * The visitor's address.
+     *
+     * @var string
+     */
     public $visitor;
 
-    /** @var bool true when the body is larger than the client may send (it is then not kept) */
+    /**
+     * Whether the body is larger than the client may send.
+     *
+     * It is then not kept.
+     *
+     * @var bool
+     */
     public $oversize = false;
 
-    /** @var string the visitor's protocol as the platform names it ("HTTP/1.1"), read only by the keyed request */
+    /**
+     * The visitor's protocol as the platform names it ("HTTP/1.1").
+     *
+     * Read only by the keyed request.
+     *
+     * @var string
+     */
     public $version;
 
     /**
-     * @var string|null the post's message, set by the platform from its own content (a comment's text, a contact form's
-     *                  message, a forum post's message), never from a field a site owner names; null for a post that
-     *                  carries none (a log-in, a registration, a password reset). Sent as X-Senua-Text with version 1
-     *                  only (Contract::textValue); the keyed request never carries it.
+     * The post's message, set by the platform from its own content.
+     *
+     * A comment's text, a contact form's message, a forum post's message;
+     * never from a field a site owner names; null for a post that carries none
+     * (a log-in, a registration, a password reset). Sent as X-Senua-Text with
+     * version 1 only (Contract::textValue); the keyed request never carries it.
+     *
+     * @var string|null
      */
     public $text = null;
 
     /**
-     * @var bool true when the platform can hold this post for its administrator's review (a comment, a forum post, a
-     *           contact message the client keeps): in enforce mode any BLOCK then holds it, never refusing the person
-     *           (Guard::outcome). Set by the platform; false (refused on a BLOCK) for every other post, a log-in or a
-     *           registration among them, where a hold means nothing.
+     * Whether the platform can hold this post for its administrator's review.
+     *
+     * A comment, a forum post, a contact message the client keeps: in enforce
+     * mode any BLOCK then holds it, never refusing the person
+     * (Guard::outcome). Set by the platform; false (refused on a BLOCK) for
+     * every other post, a log-in or a registration among them, where a hold
+     * means nothing.
+     *
+     * @var bool
      */
     public $holdable = false;
 
     /**
+     * Constructs a VisitorRequest.
+     *
+     * @param string $method
+     *   The request's method.
+     * @param string $target
+     *   The request target, as received.
      * @param list<array{0: string, 1: string}> $fields
+     *   The fields: name and value, in order.
+     * @param string $body
+     *   The body.
+     * @param string $visitor
+     *   The visitor's address.
+     * @param string $version
+     *   The visitor's protocol.
      */
     public function __construct(
         string $method,
@@ -72,29 +129,48 @@ final class VisitorRequest
     }
 
     /**
-     * What a password's value becomes in the request: one fixed value whatever the password, so neither its content
-     * nor its length leaves the site, and the same request always gives the same bytes (so capture, calibration and
-     * verdict see one shape). The contract names no value; this is it.
+     * What a password's value becomes in the request.
+     *
+     * One fixed value whatever the password, so neither its content nor its
+     * length leaves the site, and the same request always gives the same bytes
+     * (so capture, calibration and verdict see one shape). The contract names
+     * no value; this is it.
      */
     public const PASSWORD_VALUE = 'replaced';
 
     /**
-     * The page script's field that lists a form's password and card fields by name, as the page declares them
-     * (Guard\Token::SENSITIVE).
+     * The page script's field that lists a form's password and card fields.
+     *
+     * By name, as the page declares them (Guard\Token::SENSITIVE).
      */
     private const DECLARED = '_senua_guard_sensitive';
 
-    /** The form token's field (Guard\Token::FIELD): its value never leaves the site (replacePasswords). */
+    /**
+     * The form token's field (Guard\Token::FIELD).
+     *
+     * Its value never leaves the site (replacePasswords).
+     */
     private const TOKEN = '_senua_guard_token';
 
     /**
-     * Whether a field's value holds the visitor's own address: a value part equal to it. The address is the visitor's
-     * identity and travels as X-Senua-Visitor; a field that repeats it is not forwarded as the request's content
-     * (CONTRACT.md, "Fields"). The fields named for an address are never forwarded (Contract::fieldRemoved); this reads
-     * every other field. The value's parts are split at spaces, commas, semicolons, "=", quotes and brackets; when the
-     * visitor and a part are both addresses (canonicalAddress) they are compared as addresses, so "2001:db8::7" equals
-     * "2001:DB8:0:0:0:0:0:7" and "::ffff:192.0.2.1" equals "192.0.2.1"; otherwise as text, case folded. The same rule
-     * as the JavaScript core's carriesVisitor.
+     * Whether a field's value holds the visitor's own address.
+     *
+     * A value part equal to it. The address is the visitor's identity and
+     * travels as X-Senua-Visitor; a field that repeats it is not forwarded as
+     * the request's content (CONTRACT.md, "Fields"). The fields named for an
+     * address are never forwarded (Contract::fieldRemoved); this reads every
+     * other field. The value's parts are split at spaces, commas, semicolons,
+     * "=", quotes and brackets; when the visitor and a part are both addresses
+     * (canonicalAddress) they are compared as addresses, so "2001:db8::7"
+     * equals "2001:DB8:0:0:0:0:0:7" and "::ffff:192.0.2.1" equals "192.0.2.1";
+     * otherwise as text, case folded. The same rule as the JavaScript core's
+     * carriesVisitor.
+     *
+     * @param string $value
+     *   The field's value.
+     *
+     * @return bool
+     *   TRUE when it holds the visitor's address.
      */
     public function carriesVisitor(string $value): bool
     {
@@ -113,14 +189,26 @@ final class VisitorRequest
     }
 
     /**
-     * An address as one text for comparison, or null when $text is not an address. An IPv4 address is four decimal
-     * numbers 0 to 255 without leading zeros; an IPv6 address is any of its text forms (RFC 4291 section 2.2: hex
-     * digits of either case, leading zeros, one "::", a dotted IPv4 address as the last 32 bits) written as its 16
-     * bytes, and an IPv4-mapped IPv6 address ("::ffff:192.0.2.1") is its IPv4 address. An IPv6 address in brackets,
-     * with or without a port after them ("[2001:db8::7]:4711"), and an IPv4 address with a port ("192.0.2.1:4711") are
-     * the address. An IPv6 address with a zone ("fe80::1%eth0") is not read as one, and is compared as text. The
-     * JavaScript core's canonicalAddress, line for line, so the two cores read an address alike; written without
-     * inet_pton, which some systems read differently (macOS's takes a zone, and an IPv4 address's leading zeros).
+     * An address as one text for comparison.
+     *
+     * An IPv4 address is four decimal numbers 0 to 255 without leading zeros;
+     * an IPv6 address is any of its text forms (RFC 4291 section 2.2: hex
+     * digits of either case, leading zeros, one "::", a dotted IPv4 address as
+     * the last 32 bits) written as its 16 bytes, and an IPv4-mapped IPv6
+     * address ("::ffff:192.0.2.1") is its IPv4 address. An IPv6 address in
+     * brackets, with or without a port after them ("[2001:db8::7]:4711"), and
+     * an IPv4 address with a port ("192.0.2.1:4711") are the address. An IPv6
+     * address with a zone ("fe80::1%eth0") is not read as one, and is compared
+     * as text. The JavaScript core's canonicalAddress, line for line, so the
+     * two cores read an address alike; written without inet_pton, which some
+     * systems read differently (macOS's takes a zone, and an IPv4 address's
+     * leading zeros).
+     *
+     * @param string $text
+     *   The text.
+     *
+     * @return string|null
+     *   The address's text, or null when the text is not an address.
      */
     public static function canonicalAddress(string $text): ?string
     {
@@ -137,9 +225,15 @@ final class VisitorRequest
     }
 
     /**
-     * The IPv6 address's text for comparison: an IPv4-mapped address (::ffff:0:0/96) as its IPv4 address.
+     * The IPv6 address's text for comparison.
      *
-     * @param list<int> $g eight groups
+     * An IPv4-mapped address (::ffff:0:0/96) as its IPv4 address.
+     *
+     * @param list<int> $g
+     *   The eight groups.
+     *
+     * @return string
+     *   The text.
      */
     private static function groupsText(array $g): string
     {
@@ -150,9 +244,13 @@ final class VisitorRequest
     }
 
     /**
-     * The four bytes of a dotted-decimal IPv4 address, or null.
+     * The four bytes of a dotted-decimal IPv4 address.
+     *
+     * @param string $s
+     *   The text.
      *
      * @return list<int>|null
+     *   The bytes, or null.
      */
     private static function ipv4Bytes(string $s): ?array
     {
@@ -171,9 +269,13 @@ final class VisitorRequest
     }
 
     /**
-     * The eight 16-bit groups of an IPv6 address in text, or null.
+     * The eight 16-bit groups of an IPv6 address in text.
+     *
+     * @param string $s
+     *   The text.
      *
      * @return list<int>|null
+     *   The groups, or null.
      */
     private static function ipv6Groups(string $s): ?array
     {
@@ -189,15 +291,21 @@ final class VisitorRequest
         if (count($halves) === 1) {
             return count($head) === 8 ? $head : null;
         }
-        // "::" stands for one or more groups of zeros
+        // A "::" stands for one or more groups of zeros.
         $zeros = 8 - count($head) - count($tail);
         return $zeros < 1 ? null : array_merge($head, array_fill(0, $zeros, 0), $tail);
     }
 
     /**
-     * The groups of "h:h:...:h" (none for ""), its last part a dotted IPv4 address (two groups) when $last allows.
+     * The groups of "h:h:...:h" (none for "").
+     *
+     * @param string $s
+     *   The text.
+     * @param bool $last
+     *   Whether its last part may be a dotted IPv4 address (two groups).
      *
      * @return list<int>|null
+     *   The groups, or null.
      */
     private static function hexGroups(string $s, bool $last): ?array
     {
@@ -222,16 +330,23 @@ final class VisitorRequest
     }
 
     /**
-     * Replace, in the body, the value of every field named in $names (the platform's own password fields) and of every
-     * field the page declared in its _senua_guard_sensitive field, with PASSWORD_VALUE. An urlencoded or multipart form's
-     * fields are matched by name, by the name before its brackets or by any bracketed part ("pass[pass1]" by "pass" or
-     * "pass1"), case folded; an empty value and a multipart file are kept. A JSON body (any type naming json): a member
-     * of an object, at any depth to 64, whose key is in $names (case folded) and whose value is a non-empty string, a
-     * number or true has that value's token alone replaced (by PASSWORD_VALUE as a JSON string); a body that is not one
-     * well-formed JSON object or array is kept whole. Every other byte is kept: the same rules as the C core's
-     * senua_passwords_replaced and the JavaScript core's.
+     * Replaces, in the body, every password's value with PASSWORD_VALUE.
+     *
+     * The value of every field named in $names (the platform's own password
+     * fields) and of every field the page declared in its
+     * _senua_guard_sensitive field. An urlencoded or multipart form's fields
+     * are matched by name, by the name before its brackets or by any bracketed
+     * part ("pass[pass1]" by "pass" or "pass1"), case folded; an empty value and
+     * a multipart file are kept. A JSON body (any type naming json): a member
+     * of an object, at any depth to 64, whose key is in $names (case folded)
+     * and whose value is a non-empty string, a number or true has that value's
+     * token alone replaced (by PASSWORD_VALUE as a JSON string); a body that is
+     * not one well-formed JSON object or array is kept whole. Every other byte
+     * is kept: the same rules as the C core's senua_passwords_replaced and the
+     * JavaScript core's.
      *
      * @param list<string> $names
+     *   The platform's own password fields.
      */
     public function replacePasswords(array $names): void
     {
@@ -239,8 +354,10 @@ final class VisitorRequest
             return;
         }
         $names = array_map('strtolower', $names);
-        // Guard's own form token (its issue time, a nonce and a MAC) is the site's, never the visitor's: it is new in every
-        // post, so its value is replaced like a password's and the request's other bytes stay comparable between visits
+        // Guard's own form token (its issue time, a nonce and a MAC) is the
+        // site's, never the visitor's: it is new in every post, so its value is
+        // replaced like a password's and the request's other bytes stay
+        // comparable between visits.
         $names[] = self::TOKEN;
         $type = strtolower((string) $this->field('Content-Type'));
         if (strncmp($type, 'application/x-www-form-urlencoded', 33) === 0) {
@@ -253,9 +370,17 @@ final class VisitorRequest
     }
 
     /**
-     * Whether a form field's name is one of $names: the whole name, the part before its brackets, or a bracketed part.
+     * Whether a form field's name is one of the names.
      *
-     * @param list<string> $names lower case
+     * The whole name, the part before its brackets, or a bracketed part.
+     *
+     * @param string $field
+     *   The field's name.
+     * @param list<string> $names
+     *   The names, lower case.
+     *
+     * @return bool
+     *   TRUE when it is.
      */
     private static function named(string $field, array $names): bool
     {
@@ -272,9 +397,13 @@ final class VisitorRequest
     }
 
     /**
-     * The names the page declared in its field's value ("a,b,c"), lower case.
+     * The names the page declared in its field's value ("a,b,c").
+     *
+     * @param string $value
+     *   The field's value.
      *
      * @return list<string>
+     *   The names, lower case.
      */
     private static function declared(string $value): array
     {
@@ -284,7 +413,15 @@ final class VisitorRequest
     }
 
     /**
+     * An urlencoded body with its passwords' values replaced.
+     *
+     * @param string $body
+     *   The body.
      * @param list<string> $names
+     *   The password fields' names, lower case.
+     *
+     * @return string
+     *   The body.
      */
     private static function urlencodedReplaced(string $body, array $names): string
     {
@@ -308,7 +445,17 @@ final class VisitorRequest
     }
 
     /**
+     * A multipart body with its passwords' values replaced.
+     *
+     * @param string $body
+     *   The body.
+     * @param string $type
+     *   The Content-Type, naming the boundary.
      * @param list<string> $names
+     *   The password fields' names, lower case.
+     *
+     * @return string
+     *   The body.
      */
     private static function multipartReplaced(string $body, string $type, array $names): string
     {
@@ -332,10 +479,16 @@ final class VisitorRequest
     }
 
     /**
-     * One part of a multipart body between two boundaries (CR LF, its headers, CR LF CR LF, its value, CR LF): its
-     * headers, its field's name and its value; null for a file, or a part not so shaped.
+     * One part of a multipart body between two boundaries.
+     *
+     * Shaped as CR LF, its headers, CR LF CR LF, its value, CR LF.
+     *
+     * @param string $part
+     *   The part.
      *
      * @return array{0: string, 1: string, 2: string}|null
+     *   Its headers, its field's name and its value; null for a file, or a part
+     *   not so shaped.
      */
     private static function part(string $part): ?array
     {
@@ -350,15 +503,27 @@ final class VisitorRequest
         return [$head, $n[1], (string) substr($part, $end + 4, -2)];
     }
 
-    /** A JSON key longer than this, decoded, is compared as no name (the C core's PW_NAME_MAX). */
+    /**
+     * A JSON key longer than this, decoded, is compared as no name.
+     *
+     * The C core's PW_NAME_MAX.
+     */
     private const JSON_NAME_MAX = 256;
 
     /**
-     * A JSON body with the named members' values replaced and every other byte kept: a strict parse (RFC 8259) of one
-     * object or array, twice; the second pass copies the body and puts PASSWORD_VALUE, as a JSON string, in place of each
-     * named member's value token. Not one well-formed object or array: kept whole.
+     * A JSON body with the named members' values replaced.
      *
-     * @param list<string> $names lower case
+     * Every other byte is kept: a strict parse (RFC 8259) of one object or
+     * array, twice; the second pass copies the body and puts PASSWORD_VALUE, as
+     * a JSON string, in place of each named member's value token.
+     *
+     * @param string $body
+     *   The body.
+     * @param list<string> $names
+     *   The names, lower case.
+     *
+     * @return string
+     *   The body; not one well-formed object or array, it is kept whole.
      */
     private static function jsonBodyReplaced(string $body, array $names): string
     {
@@ -375,9 +540,14 @@ final class VisitorRequest
     }
 
     /**
-     * One pass over the body: true when it is one object or array, well formed, and nothing but white space after it.
+     * One pass over the body.
      *
      * @param array{s: string, n: int, i: int, copied: int, out: string|null, names: list<string>} $j
+     *   The parse's state.
+     *
+     * @return bool
+     *   TRUE when it is one object or array, well formed, and nothing but white
+     *   space after it.
      */
     private static function jsonPass(array &$j): bool
     {
@@ -399,7 +569,10 @@ final class VisitorRequest
     }
 
     /**
+     * Steps over white space at the position.
+     *
      * @param array{s: string, n: int, i: int, copied: int, out: string|null, names: list<string>} $j
+     *   The parse's state.
      */
     private static function jsonWs(array &$j): void
     {
@@ -409,11 +582,17 @@ final class VisitorRequest
     }
 
     /**
-     * A string at the position: true when well formed (its escapes, and UTF-8); its decoded text into $key, each byte
-     * outside ASCII (and each escape of one) as "\x80", which matches no name; $key null when longer than
-     * JSON_NAME_MAX.
+     * A string at the position.
      *
      * @param array{s: string, n: int, i: int, copied: int, out: string|null, names: list<string>} $j
+     *   The parse's state.
+     * @param string|null $key
+     *   Set to its decoded text, each byte outside ASCII (and each escape of
+     *   one) as "\x80", which matches no name; null when longer than
+     *   JSON_NAME_MAX.
+     *
+     * @return bool
+     *   TRUE when well formed (its escapes, and UTF-8).
      */
     private static function jsonString(array &$j, ?string &$key): bool
     {
@@ -468,16 +647,12 @@ final class VisitorRequest
                 $ch = chr($c);
                 $j['i']++;
             } else {
-                // a UTF-8 sequence: its lead byte and its continuation bytes
-                if ($c >= 0xc2 && $c <= 0xdf) {
-                    $more = 1;
-                } elseif ($c >= 0xe0 && $c <= 0xef) {
-                    $more = 2;
-                } elseif ($c >= 0xf0 && $c <= 0xf4) {
-                    $more = 3;
-                } else {
+                // A UTF-8 sequence: its lead byte (C2 to DF, E0 to EF or F0 to
+                // F4) and its one, two or three continuation bytes.
+                if ($c < 0xc2 || $c > 0xf4) {
                     return false;
                 }
+                $more = $c >= 0xf0 ? 3 : ($c >= 0xe0 ? 2 : 1);
                 $j['i']++;
                 while ($more-- > 0) {
                     if ($j['i'] >= $n || (ord($s[$j['i']]) & 0xc0) !== 0x80) {
@@ -495,10 +670,18 @@ final class VisitorRequest
     }
 
     /**
-     * An object or an array at the position, of depth $depth (the outermost 0); in the writing pass, each member whose
-     * key is named, at a depth to 64, with a non-empty value, has its value's token replaced.
+     * An object or an array at the position.
+     *
+     * In the writing pass, each member whose key is named, at a depth to 64,
+     * with a non-empty value, has its value's token replaced.
      *
      * @param array{s: string, n: int, i: int, copied: int, out: string|null, names: list<string>} $j
+     *   The parse's state.
+     * @param int $depth
+     *   Its depth, the outermost 0.
+     *
+     * @return bool
+     *   TRUE when well formed.
      */
     private static function jsonContainer(array &$j, int $depth): bool
     {
@@ -556,6 +739,10 @@ final class VisitorRequest
      * A number at the position (RFC 8259 section 6).
      *
      * @param array{s: string, n: int, i: int, copied: int, out: string|null, names: list<string>} $j
+     *   The parse's state.
+     *
+     * @return bool
+     *   TRUE when well formed.
      */
     private static function jsonNumber(array &$j): bool
     {
@@ -567,10 +754,18 @@ final class VisitorRequest
     }
 
     /**
-     * Any value at the position; $nonempty true for a value PHP's (string) cast leaves non-empty: a string with any
-     * character, a number, true.
+     * Any value at the position.
      *
      * @param array{s: string, n: int, i: int, copied: int, out: string|null, names: list<string>} $j
+     *   The parse's state.
+     * @param int $depth
+     *   Its depth.
+     * @param bool $nonempty
+     *   Set true for a value PHP's (string) cast leaves non-empty: a string
+     *   with any character, a number, true.
+     *
+     * @return bool
+     *   TRUE when well formed.
      */
     private static function jsonValue(array &$j, int $depth, bool &$nonempty): bool
     {
@@ -605,7 +800,15 @@ final class VisitorRequest
         return false;
     }
 
-    /** The first value of the field named $name (case folded), or null. */
+    /**
+     * The first value of the named field (case folded).
+     *
+     * @param string $name
+     *   The field's name.
+     *
+     * @return string|null
+     *   Its first value, or null.
+     */
     public function field(string $name): ?string
     {
         foreach ($this->fields as $f) {
@@ -616,7 +819,15 @@ final class VisitorRequest
         return null;
     }
 
-    /** @return list<string> the value of every field named $name */
+    /**
+     * The value of every field of a name.
+     *
+     * @param string $name
+     *   The field's name.
+     *
+     * @return list<string>
+     *   The values, in order.
+     */
     public function fieldsNamed(string $name): array
     {
         $values = [];
@@ -631,12 +842,22 @@ final class VisitorRequest
     /**
      * The visitor's request from PHP's request data.
      *
-     * @param array<array-key, mixed>   $server  $_SERVER
-     * @param string                    $input   the raw body (php://input)
-     * @param array<string, mixed>|null $post    $_POST, used only to rebuild a multipart body PHP has already parsed
-     * @param array<string, mixed>|null $files   $_FILES, likewise
-     * @param int                       $maxBody a body over this is not kept (the request is then not asked)
-     * @param string|null               $visitor the visitor's address when the platform derives it (trusted proxies)
+     * @param array<array-key, mixed> $server
+     *   The $_SERVER array.
+     * @param string $input
+     *   The raw body (php://input).
+     * @param array<string, mixed>|null $post
+     *   The $_POST array, used only to rebuild a multipart body PHP has
+     *   already parsed.
+     * @param array<string, mixed>|null $files
+     *   The $_FILES array, likewise.
+     * @param int $maxBody
+     *   A body over this is not kept (the request is then not asked).
+     * @param string|null $visitor
+     *   The visitor's address when the platform derives it (trusted proxies).
+     *
+     * @return self
+     *   The request.
      */
     public static function fromGlobals(
         array $server,
@@ -660,8 +881,9 @@ final class VisitorRequest
             if (strncmp($key, 'HTTP_', 5) === 0) {
                 $name = substr($key, 5);
             } elseif ($key === 'CONTENT_TYPE' || $key === 'CONTENT_LENGTH') {
-                // the CGI variable, unless the server also passed the field itself (nginx does): then the field,
-                // which also keeps its place among the others
+                // The CGI variable, unless the server also passed the field
+                // itself (nginx does): then the field, which also keeps its
+                // place among the others.
                 if (isset($server['HTTP_' . $key])) {
                     continue;
                 }
@@ -693,7 +915,15 @@ final class VisitorRequest
         return $request;
     }
 
-    /** "X_SENUA_OTHER" as "X-Senua-Other" */
+    /**
+     * A field's name from its CGI variable's: "X_SENUA_OTHER" as "X-Senua-Other".
+     *
+     * @param string $cgi
+     *   The variable's name, without HTTP_.
+     *
+     * @return string
+     *   The field's name.
+     */
     private static function fieldName(string $cgi): string
     {
         return implode('-', array_map(
@@ -705,11 +935,22 @@ final class VisitorRequest
     }
 
     /**
-     * A multipart body PHP has already parsed, rebuilt the same way every time: the request's own boundary, the fields
-     * in $_POST's order, then the files in $_FILES' order with their contents. Null when it would be over $maxBody.
+     * A multipart body PHP has already parsed, rebuilt the same way every time.
      *
+     * The request's own boundary, the fields in $_POST's order, then the files
+     * in $_FILES' order with their contents.
+     *
+     * @param string $type
+     *   The Content-Type, naming the boundary.
      * @param array<string, mixed> $post
+     *   The $_POST array.
      * @param array<string, mixed> $files
+     *   The $_FILES array.
+     * @param int $maxBody
+     *   The largest body kept.
+     *
+     * @return string|null
+     *   The body, or null when it would be over $maxBody.
      */
     private static function multipart(string $type, array $post, array $files, int $maxBody): ?string
     {
@@ -742,16 +983,30 @@ final class VisitorRequest
         return strlen($body) > $maxBody ? null : $body;
     }
 
-    /** The HTML form encoding of a name in a multipart part: quotes and line breaks percent-encoded. */
+    /**
+     * The HTML form encoding of a name in a multipart part.
+     *
+     * @param string $s
+     *   The name.
+     *
+     * @return string
+     *   The name, its quotes and line breaks percent-encoded.
+     */
     private static function quote(string $s): string
     {
         return str_replace(['"', "\r", "\n"], ['%22', '%0D', '%0A'], $s);
     }
 
     /**
+     * Posted values as name and value pairs, nested arrays named with brackets.
+     *
      * @param array<mixed> $values
+     *   The values, as $_POST holds them.
+     * @param string $prefix
+     *   The enclosing name ('' at the top).
      *
      * @return list<array{0: string, 1: string}>
+     *   The pairs, in order.
      */
     private static function flatten(array $values, string $prefix = ''): array
     {
@@ -770,11 +1025,13 @@ final class VisitorRequest
     }
 
     /**
-     * $_FILES, whose arrays are kept per attribute, as one entry per file.
+     * The $_FILES array, whose arrays are kept per attribute, one entry a file.
      *
      * @param array<mixed> $files
+     *   The $_FILES array.
      *
      * @return list<array{name: string, filename: string, type: string, tmp: string}>
+     *   The files.
      */
     private static function flattenFiles(array $files): array
     {
@@ -791,11 +1048,19 @@ final class VisitorRequest
     }
 
     /**
+     * One field's files, nested arrays named with brackets.
+     *
+     * @param string $field
+     *   The field's name.
      * @param mixed $name
+     *   The file name, or an array of them.
      * @param mixed $type
+     *   The type, or an array of them.
      * @param mixed $tmp
+     *   The uploaded file's path, or an array of them.
      *
      * @return list<array{name: string, filename: string, type: string, tmp: string}>
+     *   The files.
      */
     private static function fileLeaves(string $field, $name, $type, $tmp): array
     {

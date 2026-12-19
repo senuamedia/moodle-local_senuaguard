@@ -191,12 +191,14 @@ final class key_status_test extends \advanced_testcase {
     }
 
     /**
-     * A verdict clears it (ALLOW, BLOCK, the hold); an answer that says nothing about the key keeps it.
+     * A verdict clears it (ALLOW, BLOCK, the hold, and a new site's abstain: the service took the key; the journey's
+     * E-JRN-7, senuaguard FB-1); an answer that says nothing about the key keeps it.
      */
     public function test_a_verdict_clears_it(): void {
-        $silents = [[Reading::UNJUDGED_TIMEOUT, ''], [500, 'ALLOW'], [429, ''], [200, 'ALLOW abstain'], [401, '']];
+        $silents = [[Reading::UNJUDGED_TIMEOUT, ''], [500, 'ALLOW'], [429, ''], [200, ''], [401, '']];
+        $verdicts = [[200, 'ALLOW id=3'], [403, 'BLOCK id=8'], [403, 'BLOCK spam id=7'], [200, 'ALLOW abstain no-baseline']];
         foreach (['enforce', 'monitor'] as $mode) {
-            foreach ([[200, 'ALLOW id=3'], [403, 'BLOCK id=8'], [403, 'BLOCK spam id=7']] as [$code, $line]) {
+            foreach ($verdicts as [$code, $line]) {
                 $this->post($mode, 401);
                 $first = $this->stored();
                 $this->assertTrue(key_status::refused());
@@ -226,14 +228,19 @@ final class key_status_test extends \advanced_testcase {
 
         $root = admin_get_root(true, true);
         $key = $root->locate('local_senuaguard_settings')->settings->local_senuaguardkey;
-        $this->assertInstanceOf(\admin_setting_configpasswordunmask::class, $key);
-        $this->assertSame([key_status::class, 'saved'], $key->updatedcallback);
+        $this->assertInstanceOf(\local_senuaguard\admin\setting_apikey::class, $key);
+        // E-JRN-5 (senuaguard FB-8): the page never draws the saved key, only that one is saved.
+        $html = $key->output_html(self::KEY);
+        $this->assertStringNotContainsString(self::KEY, $html);
+        $this->assertStringContainsString(get_string('key_saved', 'local_senuaguard'), $html);
+        $this->assertStringContainsString('value=""', $html);
 
-        // The page saved with the key left as it is, and another setting changed: nothing is cleared.
-        $same = ['s_local_senuaguard_key' => self::KEY, 's_local_senuaguard_mode' => 'monitor'];
+        // The page saved with the key's field left empty, and another setting changed: the key kept, nothing cleared.
+        $same = ['s_local_senuaguard_key' => '', 's_local_senuaguard_mode' => 'monitor'];
         admin_write_settings((object) $same);
         $this->assertSame('monitor', get_config('local_senuaguard', 'mode'));
-        $this->assertTrue(key_status::refused(), 'the same key left in the field is not a save');
+        $this->assertSame(self::KEY, verdict::key());
+        $this->assertTrue(key_status::refused(), 'an empty key field is not a save');
 
         // Another key saved through the page: cleared.
         admin_write_settings((object) ['s_local_senuaguard_key' => 'sgk_live_another']);
@@ -301,7 +308,7 @@ final class key_status_test extends \advanced_testcase {
         $this->assertSame('#5f6b7d', $m[1]);
         $this->assertEqualsWithDelta(3.5, self::ratio('#7f8a99', '#ffffff'), 0.01, "the formula gives the campaign's own figure");
         $this->assertGreaterThanOrEqual(4.5, self::ratio($m[1], '#ffffff'));
-        $this->assertStringStartsWith('senua-cyber-js 00ee60e ', (string) file_get_contents($plugin . '/dashboard/VERSION'));
+        $this->assertStringStartsWith('senua-cyber-js 1fb6c99 ', (string) file_get_contents($plugin . '/dashboard/VERSION'));
         $seen = 0;
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($plugin, \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {

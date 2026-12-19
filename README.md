@@ -29,10 +29,14 @@ Uninstall it at Site administration > Plugins > Plugins overview (or `php admin/
 Site administration > Plugins > Local plugins > Senua Guard:
 
 - **Settings**: "What is set" first, then the protection mode (Monitor, the default; Enforce; Off), how long a form
-  stays unlocked, how many days the review log keeps a post, whether signed-in users' posts are locked too, the API
-  address (empty: Senua Guard's own, `https://api.senuaguard.au`), the site label (empty: one made from the site's
-  address), the API key (the only setting verdicts need; `$CFG->local_senuaguard_key` in `config.php` instead keeps it
-  out of the database), the domain proof, the longest wait for a verdict, and "Send the keyed request" (off by default)
+  stays unlocked, how many token requests one address may make in an hour (600 by default, 0 for no limit: past it
+  the token route answers 429 with no token and the dashboard counts it; the plugin's own table keeps a keyed digest of
+  each request's address, never the address, and the daily task removes rows past the hour), how many days the review
+  log keeps a post, whether signed-in users' posts are locked too, the API address (empty: Senua Guard's own,
+  `https://api.senuaguard.au`), the site label (empty: one made from the site's address), the API key (the only setting
+  verdicts need; the page never shows a saved key, only that one is saved: type a new one to replace it, or leave the
+  field empty to keep it; `$CFG->local_senuaguard_key` in `config.php` instead keeps it out of the database), the
+  domain proof, the longest wait for a verdict, and "Send the keyed request" (off by default)
   with "Make a new secret when saved" (below). If Senua Guard refuses the key (a wrong key, one that has been revoked,
   or one whose site is not yet proven: on every plan a key works only for its one proved site), posts go through
   unjudged and "What is set" says so in place of "Key: a key is saved.": "Senua Guard refused this key. The key is
@@ -55,9 +59,10 @@ the plugin's upgrade, which adds the review log's column for the keyed request.
 
 The modes:
 
-- **Monitor** (the default) never refuses a post: the verdict is asked in Moodle's own shutdown, after the response (on
-  PHP-FPM, once `fastcgi_finish_request` has finished it; under another server, such as PHP's built-in one, at the end
-  of the request, so the visitor waits at most the longest wait), and is recorded only.
+- **Monitor** (the default): the lock refuses a post without a valid token as in every mode; no post is refused or
+  held for its verdict. The verdict is asked in Moodle's own shutdown, after the response (on PHP-FPM, once
+  `fastcgi_finish_request` has finished it; under another server, such as PHP's built-in one, at the end of the request,
+  so the visitor waits at most the longest wait), and is recorded only.
 - **Enforce** asks before Moodle handles the post, waiting at most the longest wait (100 ms by default): a post judged
   `BLOCK` (a sign-up, a log-in, a message) is refused with 403. A forum post judged `BLOCK` (as spam by its message,
   or for anything else) is held, never refused, and Allow in the review log releases it. Moodle's
@@ -84,16 +89,28 @@ How it works:
   and support requests, guest posts); and signed-in people's forum posts (the post form and Moodle's inline reply) and
   messages, which the lock does not cover but which are judged and kept in the log all the same. Never asked: page
   views, posts the lock refused, web services, the mobile app's token, cron, this plugin's own routes, and signed-in
-  people's other posts.
+  people's other posts. With signed-in people locked too, Moodle's AJAX calls from their pages carry a token as every
+  locked post does, but only a forum post or a message among them is written to the log and judged.
+- **Moodle's own HTTP client.** Every request to Senua Guard goes through Moodle's `curl` class, so the proxy set in
+  Site administration, Server, HTTP, and the blocked hosts and ports of Site administration, Security, HTTP security,
+  apply to it (Senua Guard's API is `https://api.senuaguard.au`, on port 443). The plugin has the class verify Senua
+  Guard's certificate and name, which Moodle's `curl` class does not do by default.
 
 ## The domain proof (every plan)
 
 On every plan a key judges only once Senua Guard has checked the site is yours: paste the one-time token from the Senua
 Guard sites page into Settings, Domain proof, and the plugin answers `https://<domain>/.well-known/senua-guard/<token>`
 with the token alone (`text/plain`), and anything else under `/.well-known/senua-guard/` with 404, until the field is
-cleared; with it empty the plugin serves nothing there. Moodle answers that address when the web server hands it to
-Moodle: its router, `r.php`, which Moodle's routing setup sends every address with no file of its own (or a rule sending
-`/.well-known/senua-guard/` there). Otherwise put the token in a file at that address by hand, as the sites page says.
+cleared; with it empty the plugin serves nothing there. The web server must hand that address to Moodle's `index.php`
+with a rule of its own. Moodle's router, `r.php`, is not enough: it runs without Moodle's full setup, so the plugin's
+hook never sees the address and the router answers its own 404 (the journey's E-JRN-6). With Moodle's routing set up
+(`FallbackResource /r.php`), add the rule before it:
+
+- Apache: `RewriteEngine On` and `RewriteRule ^\.well-known/senua-guard/ /index.php [L]`, in the site's configuration
+  or its `.htaccess`.
+- nginx: `location ^~ /.well-known/senua-guard/ { rewrite ^ /index.php last; }`.
+
+Otherwise put the token in a file at that address by hand, as the sites page says.
 
 ## Privacy
 

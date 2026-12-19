@@ -9,33 +9,79 @@ declare(strict_types=1);
 
 namespace local_senuaguard\local\guard;
 
-/** An answer's head, as Contract::parseHead reads it. */
+/**
+ * An answer's head, as Contract::parseHead reads it.
+ */
 final class Head
 {
-    /** @var int */
+    /**
+     * The answer's status code.
+     *
+     * @var int
+     */
     public $status;
 
-    /** @var int the head's bytes, through its empty line */
+    /**
+     * The head's bytes, through its empty line.
+     *
+     * @var int
+     */
     public $length;
 
-    /** @var string|null the first X-Senua-Verdict value, whitespace trimmed */
+    /**
+     * The first X-Senua-Verdict value, whitespace trimmed.
+     *
+     * @var string|null
+     */
     public $verdict = null;
 
-    /** @var string|null the first X-Senua-Positions value (version 2, informational), whitespace trimmed */
+    /**
+     * The first X-Senua-Positions value, whitespace trimmed.
+     *
+     * Version 2, informational.
+     *
+     * @var string|null
+     */
     public $positions = null;
 
-    /** @var string|null the first X-Senua-Declared value (version 2's declare route), whitespace trimmed */
+    /**
+     * The first X-Senua-Declared value, whitespace trimmed.
+     *
+     * Version 2's declare route.
+     *
+     * @var string|null
+     */
     public $declared = null;
 
-    /** @var int -1 when absent */
+    /**
+     * The Content-Length, -1 when absent.
+     *
+     * @var int
+     */
     public $contentLength = -1;
 
-    /** @var bool */
+    /**
+     * Whether the body is chunked.
+     *
+     * @var bool
+     */
     public $chunked = false;
 
-    /** @var bool */
+    /**
+     * Whether the answer closes the connection.
+     *
+     * @var bool
+     */
     public $close = false;
 
+    /**
+     * Constructs a Head.
+     *
+     * @param int $status
+     *   The answer's status code.
+     * @param int $length
+     *   The head's bytes, through its empty line.
+     */
     public function __construct(int $status, int $length)
     {
         $this->status = $status;

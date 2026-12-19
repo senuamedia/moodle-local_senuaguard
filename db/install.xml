@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/senuaguard/db" VERSION="2026111401" COMMENT="Senua Guard: the review log, the refusal counts, the spent token nonces and the running counts"
+<XMLDB PATH="local/senuaguard/db" VERSION="2026121100" COMMENT="Senua Guard: the review log, the refusal counts, the spent token nonces, the token requests and the running counts"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -62,6 +62,20 @@
       <INDEXES>
         <INDEX NAME="nonce" UNIQUE="true" FIELDS="nonce"/>
         <INDEX NAME="expires" UNIQUE="false" FIELDS="expires"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_senuaguard_tokens" COMMENT="Requests to the token route, a keyed digest of the address and the time, read for the last hour to limit an address">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="addr" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="t" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="addr_t" UNIQUE="false" FIELDS="addr, t"/>
+        <INDEX NAME="t" UNIQUE="false" FIELDS="t"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="local_senuaguard_count" COMMENT="The running counts: refused, and refused by reason">

@@ -84,13 +84,13 @@ final class settings_test extends \advanced_testcase {
     public function test_page_and_defaults(): void {
         $settings = $this->by_name();
         $this->assertSame(
-            ['summary', 'basics', 'mode', 'tokenvalidity', 'retentiondays', 'gateloggedin', 'moved', 'connection', 'api', 'site',
-                'key', 'proof', 'timeoutms', 'keyed', 'keyedsecret'],
+            ['summary', 'basics', 'mode', 'tokenvalidity', 'tokenlimit', 'retentiondays', 'gateloggedin', 'moved', 'connection',
+                'api', 'site', 'key', 'proof', 'timeoutms', 'keyed', 'keyedsecret'],
             array_keys($settings)
         );
         $defaults = [
-            'mode' => 'monitor', 'tokenvalidity' => HOURSECS, 'retentiondays' => 90, 'gateloggedin' => 0, 'moved' => 0, 'api' => '',
-            'site' => '', 'key' => '', 'proof' => '', 'timeoutms' => 100, 'keyed' => 0,
+            'mode' => 'monitor', 'tokenvalidity' => HOURSECS, 'tokenlimit' => 600, 'retentiondays' => 90, 'gateloggedin' => 0,
+            'moved' => 0, 'api' => '', 'site' => '', 'key' => '', 'proof' => '', 'timeoutms' => 100, 'keyed' => 0,
         ];
         foreach ($defaults as $name => $value) {
             $default = $settings[$name]->get_defaultsetting();

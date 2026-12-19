@@ -51,13 +51,29 @@ final class hook_callbacks {
     }
 
     /**
-     * The page script, with the site's configuration, in every page's head.
+     * The page script, with the site's configuration, in the head of every page served to someone the lock covers.
      *
      * @param \core\hook\output\before_standard_head_html_generation $hook The hook.
      */
     public static function before_standard_head_html(\core\hook\output\before_standard_head_html_generation $hook): void {
-        if (!self::ready() || gate::mode() === 'off') {
+        if (!self::ready()) {
             return;
+        }
+        $html = self::page_script();
+        if ($html !== '') {
+            $hook->add_html($html);
+        }
+    }
+
+    /**
+     * The page script's two tags for a page served to someone the lock covers; nothing with the mode off, or for a
+     * signed-in person while the "gate signed-in users" setting leaves signed-in people unlocked.
+     *
+     * @return string
+     */
+    public static function page_script(): string {
+        if (gate::mode() === 'off' || !gate::covers()) {
+            return '';
         }
         $cfg = [
             'token' => (new \moodle_url('/local/senuaguard/token.php'))->out(false),
@@ -66,7 +82,7 @@ final class hook_callbacks {
             'sensitive' => gate::SENSITIVE,
         ];
         $src = new \moodle_url('/local/senuaguard/forms.js', ['v' => (string) get_config('local_senuaguard', 'version')]);
-        $hook->add_html('<script>window.senuaGuard = ' . json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES)
-            . ';</script><script src="' . s($src->out(false)) . '" defer></script>');
+        return '<script>window.senuaGuard = ' . json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES)
+            . ';</script><script src="' . s($src->out(false)) . '" defer></script>';
     }
 }

@@ -10,20 +10,26 @@ declare(strict_types=1);
 namespace local_senuaguard\local\guard;
 
 /**
- * A proxy or CDN in front of the site that the platform has not been told about, read from one request.
+ * A proxy or CDN in front of the site that the platform has not been told of.
  *
- * A client reads the visitor's address as its platform reports it and never from a request field: a visitor can write
- * any field. Behind a proxy the platform has not been told to trust, that address is the proxy's for every visitor,
- * and a form's unlock, tied to the address that opened it, fails whenever the proxy's own address differs between
- * opening a form and sending it. Nothing here is guessed and no field is believed: a request (the owner's own, for the
- * settings screen) is read, and when it carries a field a proxy writes for the visitor's address, and no address in any
- * such field is the one the platform read, both are returned for the platform to show. Nothing is kept.
+ * Read from one request. A client reads the visitor's address as its platform
+ * reports it and never from a request field: a visitor can write any field.
+ * Behind a proxy the platform has not been told to trust, that address is the
+ * proxy's for every visitor, and a form's unlock, tied to the address that
+ * opened it, fails whenever the proxy's own address differs between opening a
+ * form and sending it. Nothing here is guessed and no field is believed: a
+ * request (the owner's own, for the settings screen) is read, and when it
+ * carries a field a proxy writes for the visitor's address, and no address in
+ * any such field is the one the platform read, both are returned for the
+ * platform to show. Nothing is kept.
  */
 final class ProxyStatus
 {
     /**
-     * The request fields a proxy or CDN writes for the visitor's address, as their vendors document them: the names
-     * Contract never forwards for it, in the same order.
+     * The request fields a proxy or CDN writes for the visitor's address.
+     *
+     * As their vendors document them: the names Contract never forwards for
+     * it, in the same order.
      */
     public const FIELDS = [
         'X-Forwarded-For', 'Forwarded', 'X-Real-IP', 'True-Client-IP', 'CF-Connecting-IP', 'CF-Connecting-IPv6',
@@ -32,22 +38,30 @@ final class ProxyStatus
     ];
 
     /**
-     * The addresses that are no visitor's on the public network (private, loopback and link-local ones), as
+     * The addresses that are no visitor's on the public network.
+     *
+     * Private, loopback and link-local ones, as
      * VisitorRequest::canonicalAddress writes an address.
      */
     private const PRIVATE = '/^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.'
         . '|(0000:){7}0001$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/';
 
     /**
-     * What a request shows of a proxy the platform has not been told about. An address read that X-Forwarded-For
-     * names after another public address is a proxy's too (a hop behind the visitor), whatever the other fields name.
+     * What a request shows of a proxy the platform has not been told about.
      *
-     * @param array<int|string, mixed> $server the request, as $_SERVER holds it (a field X-Name as HTTP_X_NAME)
-     * @param string $visitor the address the platform reads for this request's visitor
-     * @return array{0: string, 1: string, 2: string}|null the first such field's name, its value and the address read,
-     *                                                     when a field names an address and none names the one read;
-     *                                                     null when no field is there, one agrees, or the address read
-     *                                                     is not an address
+     * An address read that X-Forwarded-For names after another public address
+     * is a proxy's too (a hop behind the visitor), whatever the other fields
+     * name.
+     *
+     * @param array<int|string, mixed> $server
+     *   The request, as $_SERVER holds it (a field X-Name as HTTP_X_NAME).
+     * @param string $visitor
+     *   The address the platform reads for this request's visitor.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     *   The first such field's name, its value and the address read, when a
+     *   field names an address and none names the one read; null when no field
+     *   is there, one agrees, or the address read is not an address.
      */
     public static function seen(array $server, string $visitor): ?array
     {
@@ -78,8 +92,9 @@ final class ProxyStatus
                 }
 
                 if ($address === $mine) {
-                    // the address read, named after another public address in X-Forwarded-For, is a hop behind the
-                    // visitor: the platform reads a proxy's address
+                    // The address read, named after another public address in
+                    // X-Forwarded-For, is a hop behind the visitor: the
+                    // platform reads a proxy's address.
                     if ($name === 'X-Forwarded-For' && $publicBefore) {
                         return [$name, $value, $visitor];
                     }

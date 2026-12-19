@@ -44,5 +44,20 @@ function xmldb_local_senuaguard_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026111401, 'local', 'senuaguard');
     }
 
+    if ($oldversion < 2026121100) {
+        // 0.3.14: the token requests' table, so the token route can limit an address (senuaguard FB-5).
+        $table = new xmldb_table('local_senuaguard_tokens');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('addr', XMLDB_TYPE_CHAR, '16', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('t', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('addr_t', XMLDB_INDEX_NOTUNIQUE, ['addr', 't']);
+        $table->add_index('t', XMLDB_INDEX_NOTUNIQUE, ['t']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026121100, 'local', 'senuaguard');
+    }
+
     return true;
 }

@@ -128,7 +128,7 @@ final class verdict_test extends \advanced_testcase {
             ['api.senuaguard.au', true, 'enforce', 'moodle/' . verdict::VERSION],
             [$c->host, $c->tls, $c->mode, $c->client]
         );
-        $bytes = (new Client($c))->buildRequest($this->request(), 'enforce');
+        $bytes = verdict::client($c)->buildRequest($this->request(), 'enforce');
         $this->assertStringStartsWith('POST /__senua/verdict/' . verdict::site() . "/login/index.php?x=1 HTTP/1.1\r\n", $bytes);
         $this->assertStringNotContainsString('MoodleSession', $bytes);
         $this->assertStringContainsString("X-Senua-Client: moodle/" . verdict::VERSION . "\r\n", $bytes);

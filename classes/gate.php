@@ -18,6 +18,7 @@ namespace local_senuaguard;
 
 use local_senuaguard\local\guard\Fields;
 use local_senuaguard\local\guard\Guard;
+use local_senuaguard\local\guard\Sanitize;
 use local_senuaguard\local\guard\Token;
 
 /**
@@ -198,9 +199,21 @@ final class gate {
     }
 
     /**
-     * Whether this request must pass the gate. Every POST from an anonymous visitor (or a guest) does, but for Moodle's
-     * machine routes (web services, the mobile app's token, cron) and this plugin's own; a signed-in person's posts only
-     * when the "gate signed-in users" setting is on (a quiz attempt can outlast any token).
+     * Whether the lock covers the person using this page: someone not signed in, the guest user, or a signed-in person
+     * when the "gate signed-in users" setting is on. The page script goes to the same people.
+     *
+     * @return bool
+     */
+    public static function covers(): bool {
+        return !isloggedin() || isguestuser() || (bool) get_config('local_senuaguard', 'gateloggedin');
+    }
+
+    /**
+     * Whether this request must pass the gate. Every POST from someone the lock covers does, but for Moodle's machine
+     * routes (web services, the mobile app's token, cron) and this plugin's own. An Authorization header exempts nothing:
+     * Moodle signs no one in from it on these pages (its web services, which take a token, are machine routes by path).
+     * A signed-in person's posts are locked only with the "gate signed-in users" setting on (a quiz attempt can outlast
+     * any token).
      *
      * @return bool
      */
@@ -214,10 +227,7 @@ final class gate {
                 return false;
             }
         }
-        if (!empty($_SERVER['HTTP_AUTHORIZATION'])) {
-            return false;
-        }
-        if (isloggedin() && !isguestuser() && !get_config('local_senuaguard', 'gateloggedin')) {
+        if (!self::covers()) {
             return false;
         }
         if (
@@ -322,7 +332,10 @@ final class gate {
     public static function message(): ?string {
         $path = self::path();
         $ajax = in_array($path, ['/lib/ajax/service.php', '/lib/ajax/service-nologin.php'], true);
-        return self::message_of($path, $_POST, $ajax ? (string) file_get_contents('php://input') : '');
+        $message = self::message_of($path, $_POST, $ajax ? (string) file_get_contents('php://input') : '');
+        // Made safe to store as it is read (bytes that are not UTF-8 and control characters removed, the text kept as
+        // typed: a spam reading reads the words and links as written; senuaguard FB-2).
+        return $message !== null ? Sanitize::text($message) : null;
     }
 
     /**
@@ -362,13 +375,46 @@ final class gate {
      * @return bool
      */
     public static function judged_unlocked(): bool {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !empty($_SERVER['HTTP_AUTHORIZATION'])) {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             return false;
         }
         if (!isloggedin() || isguestuser()) {
             return false;
         }
         return self::path() === '/mod/forum/post.php' || self::ajax_post() !== '';
+    }
+
+    /**
+     * The token route's limit per address ("Token requests per address per hour", 600 by default; 0 turns it off), as
+     * Drupal's flood service limits its own route (senuaguard FB-5): the seconds to wait when this request is past it,
+     * 0 when it is answered. The table keeps a keyed digest of the address (16 hexadecimal digits of HMAC-SHA-256 under
+     * the site's secret), never the address.
+     *
+     * @return int
+     */
+    public static function token_flood(): int {
+        $set = get_config('local_senuaguard', 'tokenlimit');
+        $limit = is_numeric($set) ? max(0, (int) $set) : 600;
+        if ($limit === 0) {
+            return 0;
+        }
+        $addr = substr(hash_hmac('sha256', 'token-flood:' . self::visitor(), self::secret()), 0, 16);
+        return log::token_flood($addr, $limit, time());
+    }
+
+    /**
+     * Whether a post the lock let through is only locked, never written to the review log or judged: a signed-in
+     * person's call to Moodle's AJAX services (locked with "gate signed-in users" on) that is none of POST_FUNCTIONS
+     * (a forum post or a message). Moodle's own pages make such calls as a person uses them; none carries a post.
+     *
+     * @return bool
+     */
+    public static function lock_only(): bool {
+        if (!isloggedin() || isguestuser()) {
+            return false;
+        }
+        return in_array(self::path(), ['/lib/ajax/service.php', '/lib/ajax/service-nologin.php'], true)
+            && self::ajax_post() === '';
     }
 
     /**
@@ -394,6 +440,12 @@ final class gate {
             log::count('refused_' . $why);
             log::refused($why, self::surface());
             self::refuse();
+        }
+        if (self::lock_only()) {
+            // A signed-in person's AJAX call that posts nothing (a session touch, a preference, a notification read):
+            // the lock checked its token, and nothing is written or asked (senuaguard FB-8; the journey's run made 48
+            // verdict calls and about 60 rows for a few posts).
+            return;
         }
         $id = log::write($agems, self::mode());
         // A post let through although its visitor's address changed (the setting): counted, and said on its row.

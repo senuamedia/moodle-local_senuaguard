@@ -80,8 +80,9 @@ final class gate_test extends \advanced_testcase {
     }
 
     /**
-     * Every anonymous or guest POST is locked but Moodle's machine routes, this plugin's own and a request carrying its
-     * own Authorization; a signed-in person's only with the setting on; no GET.
+     * Every anonymous or guest POST is locked but Moodle's machine routes and this plugin's own, whatever its
+     * Authorization header says (senuaguard COVERAGE_REVIEW_CHANGES CR-1); a signed-in person's only with the setting
+     * on; no GET.
      */
     public function test_applies(): void {
         $this->request('GET', '/login/index.php');
@@ -95,9 +96,11 @@ final class gate_test extends \advanced_testcase {
             $this->request('POST', $machine);
             $this->assertFalse(gate::applies(), $machine);
         }
-        $this->request('POST', '/login/index.php');
-        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer x';
-        $this->assertFalse(gate::applies());
+        foreach (['x', 'Bearer x', 'Basic ZTJlOmUyZQ=='] as $authorization) {
+            $this->request('POST', '/login/index.php');
+            $_SERVER['HTTP_AUTHORIZATION'] = $authorization;
+            $this->assertTrue(gate::applies(), $authorization);
+        }
         $this->request('POST', '/mod/forum/post.php');
         $this->setGuestUser();
         $this->assertTrue(gate::applies());
@@ -105,6 +108,21 @@ final class gate_test extends \advanced_testcase {
         $this->assertFalse(gate::applies());
         set_config('gateloggedin', 1, 'local_senuaguard');
         $this->assertTrue(gate::applies());
+    }
+
+    /**
+     * CR-3: the lock, and so the page script, covers someone not signed in and the guest user; a signed-in person only
+     * with the "gate signed-in users" setting on.
+     */
+    public function test_covers(): void {
+        $this->setUser(0);
+        $this->assertTrue(gate::covers());
+        $this->setGuestUser();
+        $this->assertTrue(gate::covers());
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertFalse(gate::covers());
+        set_config('gateloggedin', 1, 'local_senuaguard');
+        $this->assertTrue(gate::covers());
     }
 
     /**
@@ -144,8 +162,8 @@ final class gate_test extends \advanced_testcase {
     }
 
     /**
-     * A signed-in person's forum post is judged though not locked; an anonymous one, a GET and a call with its own
-     * Authorization are not.
+     * A signed-in person's forum post is judged though not locked, an Authorization header or not (CR-1); an anonymous
+     * one and a GET are not.
      */
     public function test_judged_unlocked(): void {
         $this->request('POST', '/mod/forum/post.php');
@@ -153,7 +171,7 @@ final class gate_test extends \advanced_testcase {
         $this->setUser($this->getDataGenerator()->create_user());
         $this->assertTrue(gate::judged_unlocked());
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer x';
-        $this->assertFalse(gate::judged_unlocked());
+        $this->assertTrue(gate::judged_unlocked());
         $this->request('GET', '/mod/forum/post.php');
         $this->assertFalse(gate::judged_unlocked());
         $this->request('POST', '/course/view.php');

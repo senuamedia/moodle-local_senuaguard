@@ -20,6 +20,7 @@ use local_senuaguard\local\guard\Contract;
 use local_senuaguard\local\guard\Fields;
 use local_senuaguard\local\guard\Keyed;
 use local_senuaguard\local\guard\Report;
+use local_senuaguard\local\guard\Sanitize;
 
 /**
  * The review log and its companions: every post that passed the gate is written here first, then given its verdict;
@@ -122,14 +123,17 @@ final class log {
     /**
      * The posted fields to keep: every field but the gate's own and Moodle's session key, without the values of password
      * and card fields at any depth; a field holding a whole form serialized is unpacked and cleaned the same way (the
-     * shared core's rule).
+     * shared core's rule). Every name and value is made safe to store before and after it (Sanitize::tree: bytes that
+     * are not UTF-8 and control characters removed, the text kept as typed, since the log is the administrator's record
+     * of what was posted, escaped wherever it is shown; senuaguard FB-3).
      *
      * @param array $post The fields.
      * @param array $sensitive The names whose values are not kept.
      * @return array
      */
     public static function clean(array $post, array $sensitive = self::SENSITIVE): array {
-        return Fields::clean($post, gate::honeypot_name(), array_values($sensitive), ['sesskey']);
+        $kept = Fields::clean(Sanitize::tree($post), gate::honeypot_name(), array_values($sensitive), ['sesskey']);
+        return Sanitize::tree($kept);
     }
 
     /**
@@ -606,5 +610,34 @@ final class log {
         $DB->delete_records_select(self::TABLE, 'created_gmt < ?', [$before]);
         $DB->delete_records_select('local_senuaguard_refusals', 'hour_gmt < ?', [$before]);
         $DB->delete_records_select('local_senuaguard_nonce', 'expires < ?', [time()]);
+        $DB->delete_records_select('local_senuaguard_tokens', 't < ?', [time() - HOURSECS]);
+    }
+
+    /**
+     * A request to the token route from $addr (a keyed digest of the address) at $now: the seconds to wait when the
+     * address made $limit requests in the hour before (nothing written), 0 when it is answered (its row written). A
+     * database that refuses the read or the write answers the request: a fault of the site's database is not the
+     * visitor's.
+     *
+     * @param string $addr The address's digest.
+     * @param int $limit The requests allowed in an hour.
+     * @param int $now The time.
+     * @return int
+     */
+    public static function token_flood(string $addr, int $limit, int $now): int {
+        global $DB;
+        try {
+            $seen = $DB->get_record_sql(
+                'SELECT COUNT(1) AS n, MIN(t) AS first FROM {local_senuaguard_tokens} WHERE addr = ? AND t > ?',
+                [$addr, $now - HOURSECS]
+            );
+            if ($seen && (int) $seen->n >= $limit) {
+                return max(1, (int) $seen->first + HOURSECS - $now);
+            }
+            $DB->insert_record('local_senuaguard_tokens', (object) ['addr' => $addr, 't' => $now], false);
+        } catch (\dml_exception $e) {
+            return 0;
+        }
+        return 0;
     }
 }

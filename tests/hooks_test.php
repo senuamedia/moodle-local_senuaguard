@@ -121,4 +121,24 @@ final class hooks_test extends \advanced_testcase {
         hook_callbacks::before_standard_head_html($hook);
         $this->assertSame('', $hook->get_output());
     }
+
+    /**
+     * CR-3 (senuaguard COVERAGE_REVIEW_CHANGES): the page script in the head of a page for someone the lock covers, and
+     * none for a signed-in person while the "gate signed-in users" setting is off. The head hook itself adds nothing on
+     * the command line, where PHPUnit runs (test_command_line_left_alone), so what it adds on a page is read here.
+     */
+    public function test_page_script_where_the_lock_is(): void {
+        set_config('mode', 'monitor', 'local_senuaguard');
+        $head = function (): string {
+            return hook_callbacks::page_script();
+        };
+        $this->setUser(0);
+        $this->assertStringContainsString('window.senuaGuard', $head());
+        $this->setGuestUser();
+        $this->assertStringContainsString('window.senuaGuard', $head());
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertSame('', $head());
+        set_config('gateloggedin', 1, 'local_senuaguard');
+        $this->assertStringContainsString('window.senuaGuard', $head());
+    }
 }

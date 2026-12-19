@@ -36,4 +36,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || \local_senuaguard\gate::
     echo json_encode(['code' => 'senua_guard_method']);
     exit;
 }
+// The route limited per address (senuaguard FB-5): past it, 429 with no token, counted.
+$wait = \local_senuaguard\gate::token_flood();
+if ($wait > 0) {
+    \local_senuaguard\log::count('refused_token_flood');
+    http_response_code(429);
+    header('Retry-After: ' . $wait);
+    echo json_encode([
+        'code' => 'senua_guard_token_flood',
+        'message' => 'Too many token requests from this address. Try again later.',
+    ]);
+    exit;
+}
 echo json_encode(['token' => \local_senuaguard\gate::issue()]);

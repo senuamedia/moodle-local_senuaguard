@@ -9,13 +9,25 @@ declare(strict_types=1);
 
 namespace local_senuaguard\local\guard;
 
-/** Sends one request to the instance and reads its answer's head, within one deadline. */
+/**
+ * Sends one request to the instance and reads its answer's head.
+ *
+ * The whole exchange ends within one deadline.
+ */
 interface TransportInterface
 {
     /**
-     * @param float $deadline microtime(true) by which the whole exchange ends
+     * Sends the request and reads the answer's head.
      *
-     * @return Head|string the answer's head, or the unjudged reading of the failure
+     * @param Config $config
+     *   The client's configuration.
+     * @param string $request
+     *   The request, as it is sent.
+     * @param float $deadline
+     *   The microtime(true) by which the whole exchange ends.
+     *
+     * @return Head|string
+     *   The answer's head, or the unjudged reading of the failure.
      */
     public function exchange(Config $config, string $request, float $deadline);
 }

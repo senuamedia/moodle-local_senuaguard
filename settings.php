@@ -100,6 +100,13 @@ if ($hassiteconfig) {
             MINSECS
         ));
         $settings->add(new admin_setting_configtext(
+            'local_senuaguard/tokenlimit',
+            new lang_string('tokenlimit', 'local_senuaguard'),
+            new lang_string('tokenlimit_desc', 'local_senuaguard'),
+            '600',
+            PARAM_INT
+        ));
+        $settings->add(new admin_setting_configtext(
             'local_senuaguard/retentiondays',
             new lang_string('retentiondays', 'local_senuaguard'),
             new lang_string('retentiondays_desc', 'local_senuaguard'),
@@ -139,15 +146,8 @@ if ($hassiteconfig) {
             '',
             PARAM_ALPHANUMEXT
         ));
-        $sgkey = new admin_setting_configpasswordunmask(
-            'local_senuaguard/key',
-            new lang_string('key', 'local_senuaguard'),
-            new lang_string('key_desc', 'local_senuaguard'),
-            ''
-        );
-        // A key saved again clears what was remembered about the one before.
-        $sgkey->set_updatedcallback([\local_senuaguard\key_status::class, 'saved']);
-        $settings->add($sgkey);
+        // The key, never sent back to the page; a key typed clears what was remembered about the one before.
+        $settings->add(new \local_senuaguard\admin\setting_apikey());
         $sgproof = \local_senuaguard\proof::token();
         $settings->add(new admin_setting_configtext(
             'local_senuaguard/proof',

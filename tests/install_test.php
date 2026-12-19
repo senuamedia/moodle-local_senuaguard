@@ -52,7 +52,7 @@ final class install_test extends \advanced_testcase {
         }
         sort($tables);
         $this->assertSame(['local_senuaguard_count', 'local_senuaguard_log', 'local_senuaguard_nonce',
-            'local_senuaguard_refusals'], $tables);
+            'local_senuaguard_refusals', 'local_senuaguard_tokens'], $tables);
         foreach ($tables as $t) {
             $this->assertTrue($DB->get_manager()->table_exists($t), $t);
         }
@@ -63,6 +63,10 @@ final class install_test extends \advanced_testcase {
         log::refused('missing', 'login');
         log::spend('0123456789abcdef0123456789abcdef', time() + 60);
         log::write(0, 'monitor');
+        $server = $_SERVER;
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+        gate::token_flood();
+        $_SERVER = $server;
         set_config('mode', 'enforce', 'local_senuaguard');
         $this->assertSame([$config, $preferences], [$DB->count_records('config'), $DB->count_records('user_preferences')]);
         $this->assertTrue($DB->record_exists('config_plugins', ['plugin' => 'local_senuaguard', 'name' => 'secret']));
