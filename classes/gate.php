@@ -405,7 +405,9 @@ final class gate {
     /**
      * Whether a post the lock let through is only locked, never written to the review log or judged: a signed-in
      * person's call to Moodle's AJAX services (locked with "gate signed-in users" on) that is none of POST_FUNCTIONS
-     * (a forum post or a message). Moodle's own pages make such calls as a person uses them; none carries a post.
+     * (a forum post or a message), or to the file picker's scripts (`/repository/`), which list and move the person's
+     * draft files; the post that uses the files is judged when it is sent (senuaguard FB-12). Moodle's own pages make
+     * such calls as a person uses them; none carries a post.
      *
      * @return bool
      */
@@ -413,7 +415,11 @@ final class gate {
         if (!isloggedin() || isguestuser()) {
             return false;
         }
-        return in_array(self::path(), ['/lib/ajax/service.php', '/lib/ajax/service-nologin.php'], true)
+        $path = self::path();
+        if (strpos($path, '/repository/') === 0) {
+            return true;
+        }
+        return in_array($path, ['/lib/ajax/service.php', '/lib/ajax/service-nologin.php'], true)
             && self::ajax_post() === '';
     }
 

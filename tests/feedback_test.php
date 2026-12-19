@@ -206,4 +206,22 @@ final class feedback_test extends \advanced_testcase {
         $_SERVER['REQUEST_URI'] = '/moodle/mod/forum/post.php';
         $this->assertFalse(gate::lock_only(), 'a form post');
     }
+
+    /**
+     * M84 (FB-12): a signed-in person's call to the file picker's scripts (the editor lists its draft area before every
+     * forum post) is only locked; someone not signed in there, and a form post, are written and judged as before.
+     */
+    public function test_a_signed_in_file_picker_call_is_only_locked(): void {
+        global $CFG;
+        $root = (string) parse_url($CFG->wwwroot, PHP_URL_PATH);
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_SERVER['REQUEST_URI'] = $root . '/repository/draftfiles_ajax.php?action=list';
+        $this->assertFalse(gate::lock_only(), 'not signed in');
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertTrue(gate::lock_only(), 'the draft area listed');
+        $_SERVER['REQUEST_URI'] = $root . '/repository/repository_ajax.php?action=upload';
+        $this->assertTrue(gate::lock_only(), 'a repository call');
+        $_SERVER['REQUEST_URI'] = $root . '/mod/forum/post.php';
+        $this->assertFalse(gate::lock_only(), 'a form post');
+    }
 }
